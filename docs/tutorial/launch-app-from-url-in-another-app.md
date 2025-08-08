@@ -43,6 +43,9 @@ if (process.defaultApp) {
 }
 ```
 
+> Note
+> On Windows during development (when running an unpackaged app), you must pass `process.execPath` and the script path in `args` so that the OS can invoke the correct dev command to launch your app for `electron-fiddle://` links. In packaged apps, calling `app.setAsDefaultProtocolClient('electron-fiddle')` is sufficient.
+
 We will now define the function in charge of creating our browser window and load our application's `index.html` file.
 
 ```js
@@ -64,7 +67,7 @@ const createWindow = () => {
 
 In this next step, we will create our  `BrowserWindow` and tell our application how to handle an event in which an external protocol is clicked.
 
-This code will be different in Windows and Linux compared to MacOS. This is due to both platforms emitting the `second-instance` event rather than the `open-url` event and Windows requiring additional code in order to open the contents of the protocol link within the same Electron instance. Read more about this [here](../api/app.md#apprequestsingleinstancelockadditionaldata).
+This code will be different in Windows and Linux compared to macOS. On Windows/Linux, when your app is already running, the operating system will relaunch your app and Electron will emit the `second-instance` event rather than `open-url`. Also, Windows requires additional code in order to open the contents of the protocol link within the same Electron instance. Read more about this [here](../api/app.md#apprequestsingleinstancelockadditionaldata).
 
 #### Windows and Linux code:
 
@@ -80,8 +83,11 @@ if (!gotTheLock) {
       if (mainWindow.isMinimized()) mainWindow.restore()
       mainWindow.focus()
     }
-    // the commandLine is array of strings in which last element is deep link url
-    dialog.showErrorBox('Welcome Back', `You arrived from: ${commandLine.pop()}`)
+    // Find the deep link URL in the arguments (it may not always be the last entry)
+    const deepLinkArg = commandLine.find(arg => arg.startsWith('electron-fiddle://'))
+    if (deepLinkArg) {
+      dialog.showErrorBox('Welcome Back', `You arrived from: ${deepLinkArg}`)
+    }
   })
 
   // Create mainWindow, load the rest of the app, etc...
@@ -89,6 +95,24 @@ if (!gotTheLock) {
     createWindow()
   })
 }
+```
+
+##### Cold start on Windows and Linux
+
+When your app is NOT running and the user clicks a deep link, Windows and Linux pass the URL to your app as a command‑line argument on first launch. Read it from `process.argv` early in startup (after you create your window) and handle it the same way as the `second-instance` case above.
+
+```js @ts-type={mainWindow:Electron.BrowserWindow} @ts-type={createWindow:()=>void}
+app.whenReady().then(() => {
+  createWindow()
+
+  // On Windows/Linux, handle protocol URLs when the app is launched from a cold start
+  if (process.platform !== 'darwin') {
+    const deepLinkArg = process.argv.find(arg => arg.startsWith('electron-fiddle://'))
+    if (deepLinkArg) {
+      dialog.showErrorBox('Welcome', `You arrived from: ${deepLinkArg}`)
+    }
+  }
+})
 ```
 
 #### MacOS code:

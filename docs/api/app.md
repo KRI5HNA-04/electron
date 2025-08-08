@@ -141,6 +141,9 @@ As with the `open-file` event, be sure to register a listener for the `open-url`
 event early in your application startup to detect if the application is being opened to handle a URL.
 If you register the listener in response to a `ready` event, you'll miss URLs that trigger the launch of your application.
 
+> Note
+> On Windows and Linux, cold‑start deep links are not delivered via `open-url`. Instead, the URL is present in `process.argv` and warm‑launches are delivered via the [`second-instance`](#event-second-instance) event. See the [Deep Links tutorial](../tutorial/launch-app-from-url-in-another-app.md) for end‑to‑end examples.
+
 ### Event: 'activate' _macOS_
 
 Returns:
